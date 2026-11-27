@@ -394,7 +394,7 @@
 
   /* ------------------------------------------------------------------
      7. Карта Яндекса и согласие посетителя
-     Сайт сам не ставит cookies и не подключает аналитику. Единственный сторонний сервис — карта
+     Аналитика PostHog и карта включаются только после отдельного выбора посетителя. Карта
      «Яндекс Карты»: при загрузке она передаёт ООО «ЯНДЕКС» IP-адрес и сведения о браузере,
      обращается к Яндекс Метрике и сохраняет cookies Яндекса, в том числе рекламные. Поэтому карта
      (iframe с атрибутом data-consent-src вместо src) загружается только после согласия: кнопкой
@@ -403,7 +403,7 @@
      дано и редакция текста, плюс журнал последних 20 решений. Оператору оно не передаётся.
      ------------------------------------------------------------------ */
   var CONSENT_KEY = 'hb-consent', CONSENT_LOG = 'hb-consent-log';
-  var CONSENT_VER = '2026-10-14';   // редакция политики и текста согласия; в новой редакции выбор спрашивается заново
+  var CONSENT_VER = '2026-11-27';   // редакция политики и текста согласия; в новой редакции выбор спрашивается заново
   var memConsent = null;            // если браузер не даёт хранить выбор, помним его до закрытия страницы
 
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -414,8 +414,8 @@
     return c && c.v === CONSENT_VER && typeof c.maps === 'boolean' ? c : memConsent;
   }
 
-  function decide(maps, via) {
-    var rec = { maps: !!maps, at: new Date().toISOString(), via: via, v: CONSENT_VER };
+  function decide(maps, via, analytics) {
+    var rec = { maps: !!maps, analytics: !!analytics, at: new Date().toISOString(), via: via, v: CONSENT_VER };
     memConsent = rec;
     lsSet(CONSENT_KEY, rec);
     var log = lsGet(CONSENT_LOG);
@@ -423,6 +423,7 @@
     log.push(rec);
     lsSet(CONSENT_LOG, log.slice(-20));
     applyMaps();
+    if (window.HBAnalyticsConsent) window.HBAnalyticsConsent(rec.analytics);
     renderState();
     closeBanner();
   }
@@ -462,8 +463,8 @@
   /* Текущее состояние в плашке и в настройках на странице политики. */
   function stateText() {
     var c = consent();
-    if (!c) return 'Выбор пока не сделан: карта не загружается.';
-    return (c.maps ? 'Сейчас карта разрешена' : 'Сейчас карта не загружается') + ' (решение от ' + fmtDate(c.at) + ').';
+    if (!c) return 'Выбор пока не сделан: карта и аналитика отключены.';
+    return 'Карта: ' + (c.maps ? 'разрешена' : 'отключена') + '. Аналитика: ' + (navigator.doNotTrack === '1' ? 'отключена настройкой браузера «Не отслеживать»' : c.analytics ? 'разрешена' : 'отключена') + '. Решение от ' + fmtDate(c.at) + '.';
   }
   function renderState() {
     [].slice.call(document.querySelectorAll('[data-consent-state]')).forEach(function (el) {
@@ -479,10 +480,12 @@
     banner.hidden = true;
     banner.innerHTML =
       '<h2 class="hb-consent-title" id="hb-consent-title">Обработка данных и cookies</h2>' +
-      '<p>В разделе «О нас» есть карта Яндекса. Если её показать, ООО «ЯНДЕКС» получит ваш IP-адрес и может сохранить свои cookies, в том числе для рекламы. Сам сайт cookies не использует. <a href="' + policyHref('cookies') + '">Подробнее</a></p>' +
+      '<p>Выберите, что разрешить. Карта Яндекса передаёт Яндексу IP-адрес и сведения о браузере и может сохранять cookies. PostHog (серверы в ЕС) получает статистику просмотров, прокрутки и нажатий без содержимого форм. До согласия эти сервисы отключены. <a href="' + policyHref('cookies') + '">Подробнее</a></p>' +
+      '<label class="hb-consent-option"><input type="checkbox" data-choice-maps> Карта Яндекса</label>' +
+      '<label class="hb-consent-option"><input type="checkbox" data-choice-analytics> Аналитика PostHog</label>' +
       '<p class="hb-consent-state" data-consent-state></p>' +
       '<div class="hb-consent-actions">' +
-        '<button type="button" class="hb-btn" data-consent-allow="banner">Разрешить</button>' +
+        '<button type="button" class="hb-btn" data-consent-allow="banner">Сохранить выбор</button>' +
         '<button type="button" class="hb-btn hb-btn--line" data-consent-deny="banner">Отклонить</button>' +
       '</div>' +
       '<button type="button" class="hb-consent-close" data-consent-close aria-label="Закрыть" hidden>×</button>';
@@ -492,6 +495,8 @@
     if (!banner) buildBanner();
     renderState();
     banner.querySelector('[data-consent-close]').hidden = !consent();
+    banner.querySelector('[data-choice-maps]').checked = !!(consent() && consent().maps);
+    banner.querySelector('[data-choice-analytics]').checked = !!(consent() && consent().analytics);
     banner.hidden = false;
     if (byUser) banner.querySelector('.hb-btn').focus();
   }
@@ -505,7 +510,12 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-consent-allow], [data-consent-deny], [data-consent-open], [data-consent-close]');
     if (!t) return;
-    if (t.hasAttribute('data-consent-allow')) decide(true, t.getAttribute('data-consent-allow'));
+    if (t.hasAttribute('data-consent-allow')) {
+      var via = t.getAttribute('data-consent-allow');
+      if (via === 'map') decide(true, via, consent() && consent().analytics);
+      else if (via === 'banner') decide(banner.querySelector('[data-choice-maps]').checked, via, banner.querySelector('[data-choice-analytics]').checked);
+      else { opener = t; openBanner(true); }
+    }
     else if (t.hasAttribute('data-consent-deny')) decide(false, t.getAttribute('data-consent-deny'));
     else if (t.hasAttribute('data-consent-close')) closeBanner();
     else { opener = t; openBanner(true); }
@@ -517,8 +527,8 @@
   document.addEventListener('DOMContentLoaded', function () {
     applyMaps();
     renderState();
-    /* Плашка появляется сама только там, где есть карта, и только пока выбор не сделан. */
-    if (frames().length && !consent()) openBanner(false);
+    if (window.HBAnalyticsConsent) window.HBAnalyticsConsent(consent() && consent().analytics);
+    if ((frames().length || window.HBAnalyticsConsent) && !consent()) openBanner(false);
   });
 
   /* ------------------------------------------------------------------

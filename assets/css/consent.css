@@ -87,6 +87,4 @@
 
 @media print { .hb-consent { display: none; } }
 
-.hb-consent-option { display: flex; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; }
-.hb-consent-option input { width: 18px; height: 18px; accent-color: #557420; }
 .hb-consent { max-height: calc(100dvh - 32px); overflow-y: auto; }

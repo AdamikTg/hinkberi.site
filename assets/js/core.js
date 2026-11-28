@@ -394,7 +394,7 @@
 
   /* ------------------------------------------------------------------
      7. Карта Яндекса и согласие посетителя
-     Аналитика PostHog и карта включаются только после отдельного выбора посетителя. Карта
+     Аналитика PostHog и карта включаются только после согласия посетителя. Карта
      «Яндекс Карты»: при загрузке она передаёт ООО «ЯНДЕКС» IP-адрес и сведения о браузере,
      обращается к Яндекс Метрике и сохраняет cookies Яндекса, в том числе рекламные. Поэтому карта
      (iframe с атрибутом data-consent-src вместо src) загружается только после согласия: кнопкой
@@ -403,7 +403,7 @@
      дано и редакция текста, плюс журнал последних 20 решений. Оператору оно не передаётся.
      ------------------------------------------------------------------ */
   var CONSENT_KEY = 'hb-consent', CONSENT_LOG = 'hb-consent-log';
-  var CONSENT_VER = '2026-11-27';   // редакция политики и текста согласия; в новой редакции выбор спрашивается заново
+  var CONSENT_VER = '2026-11-28';   // редакция политики и текста согласия; в новой редакции выбор спрашивается заново
   var memConsent = null;            // если браузер не даёт хранить выбор, помним его до закрытия страницы
 
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -479,13 +479,10 @@
     banner.setAttribute('aria-labelledby', 'hb-consent-title');
     banner.hidden = true;
     banner.innerHTML =
-      '<h2 class="hb-consent-title" id="hb-consent-title">Обработка данных и cookies</h2>' +
-      '<p>Выберите, что разрешить. Карта Яндекса передаёт Яндексу IP-адрес и сведения о браузере и может сохранять cookies. PostHog (серверы в ЕС) получает статистику просмотров, прокрутки и нажатий без содержимого форм. До согласия эти сервисы отключены. <a href="' + policyHref('cookies') + '">Подробнее</a></p>' +
-      '<label class="hb-consent-option"><input type="checkbox" data-choice-maps> Карта Яндекса</label>' +
-      '<label class="hb-consent-option"><input type="checkbox" data-choice-analytics> Аналитика PostHog</label>' +
-      '<p class="hb-consent-state" data-consent-state></p>' +
+      '<h2 class="hb-consent-title" id="hb-consent-title">Наш сайт использует cookies</h2>' +
+      '<p>Cookies — это небольшие файлы в браузере. Они помогают запоминать настройки и понимать, как пользуются сайтом. <a href="' + policyHref('cookies') + '">Подробнее</a></p>' +
       '<div class="hb-consent-actions">' +
-        '<button type="button" class="hb-btn" data-consent-allow="banner">Сохранить выбор</button>' +
+        '<button type="button" class="hb-btn" data-consent-allow="banner">Принять</button>' +
         '<button type="button" class="hb-btn hb-btn--line" data-consent-deny="banner">Отклонить</button>' +
       '</div>' +
       '<button type="button" class="hb-consent-close" data-consent-close aria-label="Закрыть" hidden>×</button>';
@@ -495,8 +492,6 @@
     if (!banner) buildBanner();
     renderState();
     banner.querySelector('[data-consent-close]').hidden = !consent();
-    banner.querySelector('[data-choice-maps]').checked = !!(consent() && consent().maps);
-    banner.querySelector('[data-choice-analytics]').checked = !!(consent() && consent().analytics);
     banner.hidden = false;
     if (byUser) banner.querySelector('.hb-btn').focus();
   }
@@ -513,7 +508,7 @@
     if (t.hasAttribute('data-consent-allow')) {
       var via = t.getAttribute('data-consent-allow');
       if (via === 'map') decide(true, via, consent() && consent().analytics);
-      else if (via === 'banner') decide(banner.querySelector('[data-choice-maps]').checked, via, banner.querySelector('[data-choice-analytics]').checked);
+      else if (via === 'banner') decide(true, via, true);
       else { opener = t; openBanner(true); }
     }
     else if (t.hasAttribute('data-consent-deny')) decide(false, t.getAttribute('data-consent-deny'));

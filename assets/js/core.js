@@ -11,6 +11,7 @@
 
   var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   var REDUCE = mq.matches;
+  var assembledBurgerTop = null;
   document.documentElement.classList.add('js');
   if (REDUCE) document.documentElement.classList.add('reduce');
 
@@ -31,6 +32,12 @@
     var INTRO = opts.intro || 9;  // до этого кадра бургер доезжает сам при загрузке
     var LAST = TOTAL - 1;
     var POSTER = 79;              // собранный бургер для режима без анимации
+    /* «Наверх» возвращает к собранному кадру; высоту считаем заново после ресайза. */
+    assembledBurgerTop = function () {
+      var top = window.pageYOffset + section.getBoundingClientRect().top;
+      var distance = Math.max(0, section.offsetHeight - window.innerHeight);
+      return Math.max(0, top + (REDUCE ? 0 : distance * (POSTER - INTRO) / (LAST - INTRO)));
+    };
     var zoom = opts.zoom || 1;
     var onProgress = opts.onProgress || function () {};
 
@@ -237,7 +244,7 @@
 
     [].slice.call(document.querySelectorAll('[data-to-top]')).forEach(function (b) {
       b.addEventListener('click', function () {
-        window.scrollTo({ top: 0, behavior: REDUCE ? 'auto' : 'smooth' });
+        window.scrollTo({ top: assembledBurgerTop ? assembledBurgerTop() : 0, behavior: REDUCE ? 'auto' : 'smooth' });
       });
     });
   }

@@ -401,7 +401,7 @@
 
   /* ------------------------------------------------------------------
      7. Карта Яндекса и согласие посетителя
-     Аналитика PostHog и карта включаются только после согласия посетителя. Карта
+     Зарубежная аналитика отключена. Карта включается после согласия посетителя. Карта
      «Яндекс Карты»: при загрузке она передаёт ООО «ЯНДЕКС» IP-адрес и сведения о браузере,
      обращается к Яндекс Метрике и сохраняет cookies Яндекса, в том числе рекламные. Поэтому карта
      (iframe с атрибутом data-consent-src вместо src) загружается только после согласия: кнопкой
@@ -410,7 +410,7 @@
      дано и редакция текста, плюс журнал последних 20 решений. Оператору оно не передаётся.
      ------------------------------------------------------------------ */
   var CONSENT_KEY = 'hb-consent', CONSENT_LOG = 'hb-consent-log';
-  var CONSENT_VER = '2026-11-28';   // редакция политики и текста согласия; в новой редакции выбор спрашивается заново
+  var CONSENT_VER = '2026-12-26';   // редакция политики и текста согласия; в новой редакции выбор спрашивается заново
   var memConsent = null;            // если браузер не даёт хранить выбор, помним его до закрытия страницы
 
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -422,7 +422,7 @@
   }
 
   function decide(maps, via, analytics) {
-    var rec = { maps: !!maps, analytics: !!analytics, at: new Date().toISOString(), via: via, v: CONSENT_VER };
+    var rec = { maps: !!maps, analytics: false, at: new Date().toISOString(), via: via, v: CONSENT_VER };
     memConsent = rec;
     lsSet(CONSENT_KEY, rec);
     var log = lsGet(CONSENT_LOG);
@@ -442,7 +442,7 @@
     return isNaN(d) ? '' : d.toLocaleDateString('ru-RU') + ' в ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   }
 
-  var MAP_NOTE = 'Если её показать, ООО «ЯНДЕКС» получит ваш IP-адрес и сведения о браузере и может сохранить свои cookies, в том числе для статистики и рекламы.';
+  var MAP_NOTE = 'Если её показать, ООО «ЯНДЕКС» получит ваш IP-адрес и сведения о браузере и может сохранить свои куки, в том числе для статистики и рекламы.';
 
   function applyMaps() {
     var ok = !!(consent() && consent().maps);
@@ -470,8 +470,8 @@
   /* Текущее состояние в плашке и в настройках на странице политики. */
   function stateText() {
     var c = consent();
-    if (!c) return 'Выбор пока не сделан: карта и аналитика отключены.';
-    return 'Карта: ' + (c.maps ? 'разрешена' : 'отключена') + '. Аналитика: ' + (navigator.doNotTrack === '1' ? 'отключена настройкой браузера «Не отслеживать»' : c.analytics ? 'разрешена' : 'отключена') + '. Решение от ' + fmtDate(c.at) + '.';
+    if (!c) return 'Выбор пока не сделан. Интерактивная карта отключена.';
+    return 'Карта: ' + (c.maps ? 'разрешена' : 'отключена') + '. Решение от ' + fmtDate(c.at) + '.';
   }
   function renderState() {
     [].slice.call(document.querySelectorAll('[data-consent-state]')).forEach(function (el) {
@@ -486,8 +486,8 @@
     banner.setAttribute('aria-labelledby', 'hb-consent-title');
     banner.hidden = true;
     banner.innerHTML =
-      '<h2 class="hb-consent-title" id="hb-consent-title">Наш сайт использует cookies</h2>' +
-      '<p>Cookies — это небольшие файлы в браузере. Они помогают запоминать настройки и понимать, как пользуются сайтом. <a href="' + policyHref('cookies') + '">Подробнее</a></p>' +
+      '<h2 class="hb-consent-title" id="hb-consent-title">Наш сайт использует куки</h2>' +
+      '<p>Куки — это небольшие файлы в браузере. Они помогают сервисам запоминать настройки. По кнопке «Принять» загрузится карта Яндекса: сервис получит IP-адрес и сведения о браузере и может сохранить свои куки. <a href="' + policyHref('cookies') + '">Подробнее</a></p>' +
       '<div class="hb-consent-actions">' +
         '<button type="button" class="hb-btn" data-consent-allow="banner">Принять</button>' +
         '<button type="button" class="hb-btn hb-btn--line" data-consent-deny="banner">Отклонить</button>' +
@@ -515,7 +515,7 @@
     if (t.hasAttribute('data-consent-allow')) {
       var via = t.getAttribute('data-consent-allow');
       if (via === 'map') decide(true, via, consent() && consent().analytics);
-      else if (via === 'banner') decide(true, via, true);
+      else if (via === 'banner') decide(true, via, false);
       else { opener = t; openBanner(true); }
     }
     else if (t.hasAttribute('data-consent-deny')) decide(false, t.getAttribute('data-consent-deny'));
